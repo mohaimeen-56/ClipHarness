@@ -1,0 +1,30 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+.venv/
+
+# Runtime data
+config.yaml
+work/
+output/
+state/
+logs/
+
+# Credentials: never commit
+secrets/
+*.token.json
+client_secret*.json
+
+# Your music library (licenses vary)
+assets/bgm/*
+!assets/bgm/README.md
+assets/luts/*
+!assets/luts/README.md
+
+# Large model files (download separately, see README)
+assets/voices/*.onnx
+
+# Local tool caches
+.impeccable/
+.claude/settings.local.json

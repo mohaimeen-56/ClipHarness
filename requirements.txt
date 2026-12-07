@@ -1,0 +1,13 @@
+numpy>=1.26
+PyYAML>=6.0
+requests>=2.31
+yt-dlp>=2024.1.1
+# Transcription (pick one; faster-whisper is quicker on CPU if it installs on your Python)
+openai-whisper>=20231117
+# faster-whisper>=1.0
+# YouTube upload
+google-api-python-client>=2.100
+google-auth-oauthlib>=1.2
+google-auth-httplib2>=0.2
+# Tests
+pytest>=8

@@ -1,0 +1,130 @@
+# ClipHarness configuration. Copy to config.yaml (`python -m clipharness init` does it).
+# Paths are relative to this file's folder.
+
+workdir: ./work          # downloads + temp renders (cleaned per video)
+output_dir: ./output     # finished Shorts, reports, captions
+state_db: ./state/state.db
+
+# Only footage you own or have written permission to use.
+# `game` is required: the harness never guesses the game name.
+sources:
+  - url: "https://www.youtube.com/@YOUR_CHANNEL/videos"   # channel, playlist, single video, Twitch VOD list, Kick VOD, or local file/folder
+    game: "Valorant"
+    rights: own            # own | permission
+    genre_tag: "FPS"       # second hashtag (after the game)
+    max_new_videos: 2      # newest N not yet processed, per harvest
+    max_height: 1080
+
+# Auto-discovery: searches YouTube gaming for videos their uploaders licensed
+# Creative Commons (reuse allowed), re-checks the license, and credits the creator.
+discovery:
+  enabled: true
+  games: all               # or a list, e.g. ["GTA 5", "PUBG", "Call of Duty"]
+  videos_per_harvest: 1    # source videos per harvest (each gives up to clip.clips_per_video Shorts)
+  candidates_per_query: 12
+  min_source_seconds: 240
+  max_source_seconds: 3600
+  min_height: 720
+  max_height: 1080
+
+# Format-driven Shorts (2026-11-26): every Short follows ONE named, repeatable pattern instead of
+# "the loudest moment". Each harvest takes the next format, searches Creative Commons videos built
+# around it, and cuts one Short per item the uploader labelled (chapter / video title).
+# No matching item = no Short (no random fallback). See docs/FORMATS.md.
+formats:
+  enabled: false
+  rotation: [what_if, secret, location, how_to, mission]
+  clips_per_video: 2         # items turned into Shorts per source video
+  min_source_seconds: 45     # "What happens if..." videos are often 1-4 min
+  max_source_seconds: 2400
+  hook_seconds: 3.0          # the question / label stays on screen this long
+  narrated_bgm_db: -26       # music under guide voice-overs
+  candidates_per_query: 15
+
+clip:
+  min_seconds: 15
+  max_seconds: 45
+  pre_roll: 9.0            # setup before the peak
+  post_roll: 4.0           # reaction beat after the peak
+  clips_per_video: 3
+  min_score: 6.5           # 0-10 weighted score (Master Prompt criteria + vision review); below this is not used
+  min_gap_seconds: 20      # between picked moments
+  cold_open_tease: true    # show 1.5 s of the payoff first, then the setup
+  tease_seconds: 1.5
+  hero_slowmo: true       # slow-mo + punch-in on the peak (Master Prompt 3)
+  hero_speed: 0.5
+  hero_zoom: 1.15
+  structure: auto         # auto = 2-3 qualifying moments become one escalating montage; single = one moment per Short
+
+analysis:
+  hop_seconds: 0.5
+  scene_threshold: 10.0    # FFmpeg scdet score (0-100)
+  peak_min_distance: 12.0
+  candidates_to_transcribe: 8
+  transcribe: true
+  whisper_model: base      # tiny | base | small | medium (CPU: tiny/base)
+  language: en             # or null for auto-detect
+  keywords: ["no way", "let's go", "lets go", "oh my god", "what", "clutch", "insane", "how", "wow", "ace", "noooo", "run"]
+
+render:
+  layout: blurfill         # blurfill (keeps HUD) | crop (center 9:16)
+  zoom: 1.6                # punch-in for blurfill (1.0 = full width; 1.6 makes gameplay fill ~half the screen)
+  fps: auto                # auto | 30 | 60
+  crf: 19
+  preset: medium
+  lut: null                # e.g. ./assets/luts/teal_orange.cube
+  contrast: 1.05
+  saturation: 1.08
+  gamma: 1.0
+  sharpen: 0.35
+  captions: true
+  bgm_dir: ./assets/bgm    # ONLY tracks you are licensed to use; empty folder = no music
+  bgm_db: -20              # music level before ducking (game audio stays primary)
+
+llm:
+  provider: auto           # auto (use Ollama if running) | ollama | none
+  url: http://localhost:11434
+  model: gemma3:4b         # local vision model: reviews frames, writes hooks/titles
+  vision: true
+  review_top: 3            # candidates looked at per video (~2-3 min each on this CPU)
+  require_vision: true     # never clip without the vision review; Ollama is started automatically if down
+  weight: 0.4              # share of the LLM score in the final score
+
+metadata:
+  series_name: ""          # e.g. "Daily Clutch" -> title "Valorant | Daily Clutch #12"
+  cta: "Follow for a new clip every day."
+  extra_tags: ["gaming", "gameplay", "highlights"]
+  language: en
+
+qc:
+  max_duration: 60
+  target_lufs: -14.0
+  lufs_tolerance: 2.0
+  max_true_peak: -1.0
+  dead_air_seconds: 3.0
+  max_black_seconds: 0.3
+  freeze_seconds: 2.5
+
+publish:
+  public_approved: false   # the "PUBLIC APPROVED" switch. false = uploads stay private/draft for review
+  made_for_kids: auto      # auto = decided per video from the game's rating (reason in report.md)
+  harvest_interval_hours: 6
+  post_interval_hours: 4
+  max_posts_per_day: 4
+  youtube:
+    enabled: true
+    client_secrets: ./secrets/client_secret.json
+    token: ./secrets/youtube_token.json
+    category_id: "20"      # Gaming
+    privacy_if_not_approved: private   # private | unlisted
+    daily_quota: 10000
+    upload_cost: 1600
+    method: browser          # browser = YouTube Studio, no API/Google Cloud | api = Data API
+    browser_profile: ./secrets/browser_profile
+    browser_channel: msedge  # brave | msedge | chrome | path to a Chromium .exe
+    headless: false
+  facebook:
+    enabled: false
+    page_id: ""
+    token_env: FB_PAGE_TOKEN   # page access token is read from this environment variable
+    graph_version: v23.0

@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "clipharness"
+version = "0.1.0"
+description = "Local, free auto-clipper for gaming VODs: find highlights, edit 9:16 Shorts, QC, and schedule uploads."
+requires-python = ">=3.10"
+dependencies = [
+  "numpy>=1.26",
+  "PyYAML>=6.0",
+  "requests>=2.31",
+  "yt-dlp>=2024.1.1",
+]
+
+[project.optional-dependencies]
+whisper = ["openai-whisper>=20231117"]
+fast = ["faster-whisper>=1.0"]
+youtube = ["google-api-python-client>=2.100", "google-auth-oauthlib>=1.2", "google-auth-httplib2>=0.2"]
+dev = ["pytest>=8"]
+
+[project.scripts]
+clipharness = "clipharness.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["clipharness*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
