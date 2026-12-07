@@ -28,3 +28,4 @@ assets/voices/*.onnx
 # Local tool caches
 .impeccable/
 .claude/settings.local.json
+assets/voices/kokoro/

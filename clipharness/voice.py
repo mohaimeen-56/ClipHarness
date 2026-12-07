@@ -51,26 +51,35 @@ def _no_leading_the(label: str) -> str:
     return re.sub(r"^the\s+", "", label, flags=re.IGNORECASE)
 
 
+def _the(label: str) -> str:
+    """'Bravado Banshee' -> 'the Bravado Banshee'; a possessive ("Toretto's Charger") takes no article."""
+    bare = _no_leading_the(label)
+    return bare if re.search(r"\w's\b", bare) else f"the {bare}"
+
+
 def guide_script(fmt, label: str, game: str) -> tuple[str, str]:
-    """(intro, outro) spoken lines for one Short, built only from the item's label."""
+    """(intro, outro) spoken lines for one Short, built only from the item's label.
+
+    Payoff first, game last: the viewer hears what they get within ~2 s (2026-12-07: "In GTA 6, if you
+    want to find ..., here's exactly where to go." ran 7.5 s in Kokoro before the payoff).
+    """
     lab = speakable(label).rstrip(" ?.!")
     outro = f"Follow for more {game} {SERIES_NOUN.get(fmt.key, 'clips')}."
     if fmt.key == "what_if":
         intro = (f"{lab} in {game}? Let's find out." if QUESTION.match(lab)
                  else f"In {game}: {lab}. Watch what happens.")
     elif fmt.key == "secret":
-        intro = f"In {game}, there's a secret most players never find: {lab}."
+        intro = f"Most {game} players never find this: {lab}."
     elif fmt.key == "location":
-        intro = (f"In {game}, here are the {_no_leading_the(lab)}." if re.search(r"\blocations?\b", lab, re.I)
-                 else f"In {game}, if you want to find the {_no_leading_the(lab)}, here's exactly where to go.")
+        intro = (f"Here are the {_no_leading_the(lab)} in {game}." if re.search(r"\blocations?\b", lab, re.I)
+                 else f"Here's where to find {_the(lab)} in {game}.")
     elif fmt.key == "how_to":
         m = re.match(r"how to\s+(.+)", lab, re.IGNORECASE)
-        intro = (f"In {game}, if you want to {m.group(1)}, here's how." if m
-                 else f"In {game}, here's a quick guide: {lab}.")
+        intro = f"Here's how to {m.group(1)} in {game}." if m else f"Quick {game} guide: {lab}."
     elif fmt.key == "mission":
         from clipharness.formats import mission_core   # formats imports nothing from voice; no cycle
         core = speakable(mission_core(label)).rstrip(" ?.!")   # before speakable: "100%" is guide noise
-        intro = f"In {game}, here's how the {_no_leading_the(core)} mission ends."
+        intro = f"Here's how the {_no_leading_the(core)} mission ends in {game}."
     else:
         intro = f"In {game}: {lab}."
     return intro, outro
@@ -123,10 +132,55 @@ def _speak_sapi(text: str, out: Path) -> None:
                    check=True, capture_output=True, timeout=SAPI_TIMEOUT_S)
 
 
-def synthesize(text: str, out: Path, model: Optional[Path], length_scale: float = 0.92) -> float:
-    """Speak `text` into a WAV file; returns its duration in seconds."""
+KOKORO_VOICES_FILE = "voices-v1.0.bin"   # sits next to kokoro-v1.0.onnx (thewh1teagle/kokoro-onnx release)
+KOKORO_DEFAULT_VOICE = "am_michael"
+KOKORO_SPEED_RANGE = (0.5, 2.0)
+
+
+def is_kokoro(model: Optional[Path]) -> bool:
+    return model is not None and model.name.lower().startswith("kokoro") and model.suffix == ".onnx"
+
+
+def kokoro_speed(length_scale: float) -> float:
+    """Piper's length scale (< 1 = faster) as Kokoro's speed (> 1 = faster), within Kokoro's range."""
+    lo, hi = KOKORO_SPEED_RANGE
+    return min(hi, max(lo, 1.0 / max(length_scale, 1e-6)))
+
+
+@functools.lru_cache(maxsize=1)
+def _kokoro(model: str):
+    from kokoro_onnx import Kokoro
+    return Kokoro(model, str(Path(model).with_name(KOKORO_VOICES_FILE)))
+
+
+def _speak_kokoro(text: str, out: Path, model: Path, voice_name: str, speed: float) -> None:
+    import numpy as np
+    audio, rate = _kokoro(str(model)).create(text, voice=voice_name, speed=speed, lang="en-us")
+    pcm = (np.clip(audio, -1.0, 1.0) * 32767).astype(np.int16)
+    with wave.open(str(out), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(pcm.tobytes())
+
+
+def synthesize(text: str, out: Path, model: Optional[Path], length_scale: float = 0.92,
+               voice_name: Optional[str] = None, fallback_model: Optional[Path] = None) -> float:
+    """Speak `text` into a WAV file; returns its duration in seconds.
+
+    Engine by model file: kokoro*.onnx = Kokoro (speaker `voice_name`), other .onnx = Piper.
+    If Kokoro fails, `fallback_model` (Piper) speaks instead, then Windows speech.
+    """
     out.parent.mkdir(parents=True, exist_ok=True)
     errors = []
+    if is_kokoro(model) and model.is_file():
+        try:
+            _speak_kokoro(text, out, model, voice_name or KOKORO_DEFAULT_VOICE, kokoro_speed(length_scale))
+            return wav_duration(out)
+        except Exception as exc:  # missing package / voices file: a Piper voice still beats no Short
+            log.warning("kokoro voice failed, falling back: %s", exc)
+            errors.append(f"kokoro: {exc}")
+        model = fallback_model
     if model is not None and model.is_file():
         try:
             _speak_piper(text, out, model, length_scale)
@@ -145,13 +199,15 @@ def synthesize(text: str, out: Path, model: Optional[Path], length_scale: float 
 
 
 def guide_lines(fmt, label: str, game: str, work: Path, model: Optional[Path], tag: str,
-                outro: bool = True, length_scale: float = 0.92) -> tuple:
+                outro: bool = True, length_scale: float = 0.92, voice_name: Optional[str] = None,
+                fallback_model: Optional[Path] = None) -> tuple:
     """Speak the intro (and outro) for one Short into `work`; returns VoiceLines."""
     intro_text, outro_text = guide_script(fmt, label, game)
     texts = [(intro_text, "start")] + ([(outro_text, "end")] if outro else [])
     lines = []
     for i, (text, position) in enumerate(texts):
         path = work / f"voice_{tag}_{i}.wav"
-        lines.append(VoiceLine(path, synthesize(text, path, model, length_scale), text, position))
+        lines.append(VoiceLine(path, synthesize(text, path, model, length_scale, voice_name, fallback_model),
+                               text, position))
         log.info("voice-over (%s, %.1fs): %s", position, lines[-1].duration, text)
     return tuple(lines)

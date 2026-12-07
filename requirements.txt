@@ -5,6 +5,12 @@ yt-dlp>=2024.1.1
 # Transcription (pick one; faster-whisper is quicker on CPU if it installs on your Python)
 openai-whisper>=20231117
 # faster-whisper>=1.0
+# Guide voice-over: Kokoro-82M (Apache-2.0). Model files are NOT on PyPI; put them in assets/voices/kokoro/:
+#   https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx  (325 MB)
+#   https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin   (28 MB)
+kokoro-onnx>=0.4.7
+# Fallback voice: Piper (assets/voices/en_US-ryan-high.onnx)
+piper-tts>=1.2
 # YouTube upload
 google-api-python-client>=2.100
 google-auth-oauthlib>=1.2

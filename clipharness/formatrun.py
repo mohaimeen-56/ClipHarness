@@ -187,7 +187,8 @@ def _voice(cfg: Config, fmt: Format, c: Candidate, game: str, work) -> tuple:
     from clipharness.voice import guide_lines
     tag = re.sub(r"[^a-z0-9]+", "_", c.label.lower())[:40]
     return guide_lines(fmt, c.label, game, work, cfg.path(f.voice_model), tag, outro=f.voice_outro,
-                       length_scale=f.voice_speed)
+                       length_scale=f.voice_speed, voice_name=f.voice_name,
+                       fallback_model=cfg.path(f.voice_fallback_model) if f.voice_fallback_model else None)
 
 
 def process_format_video(cfg: Config, state: State, video: SourceVideo, fmt: Format, items: list) -> list[int]:

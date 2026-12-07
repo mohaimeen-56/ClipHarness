@@ -78,7 +78,9 @@ class FormatsConfig:
     voice: bool = True                # spoken guide line at the start ("In GTA 6, if you want to ...")
     voice_outro: bool = True          # spoken "Follow for more GTA 6 secrets." at the end
     voice_model: str = "./assets/voices/en_US-ryan-high.onnx"   # Piper voice (Windows speech if missing)
-    voice_speed: float = 0.92         # Piper length scale: < 1 speaks faster
+    voice_speed: float = 0.92         # Piper length scale: < 1 speaks faster (Kokoro gets 1/x)
+    voice_name: str = "am_michael"    # Kokoro speaker (used when voice_model is a kokoro*.onnx)
+    voice_fallback_model: str = "./assets/voices/en_US-ryan-high.onnx"   # Piper, if Kokoro fails
     candidates_per_query: int = 15
 
 
