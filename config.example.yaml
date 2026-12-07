@@ -128,3 +128,9 @@ publish:
     page_id: ""
     token_env: FB_PAGE_TOKEN   # page access token is read from this environment variable
     graph_version: v23.0
+
+# Local disk housekeeping, after every tick. Posted Shorts stay on YouTube; only local copies go.
+retention:
+  enabled: true
+  keep_shorts: 10            # newest render folders kept in output/; clips still waiting to post are always kept
+  work_max_age_hours: 24     # work/ leftovers older than this are deleted

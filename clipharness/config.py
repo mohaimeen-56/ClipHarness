@@ -161,6 +161,14 @@ class MetadataConfig:
 
 
 @dataclass(frozen=True)
+class RetentionConfig:
+    """Local disk only: posted Shorts stay on YouTube; clips waiting to post are never deleted."""
+    enabled: bool = True
+    keep_shorts: int = 10              # newest render folders kept in output/
+    work_max_age_hours: float = 24     # work/ leftovers untouched this long are deleted
+
+
+@dataclass(frozen=True)
 class QCConfig:
     max_duration: float = 60
     min_duration: float = MIN_SHORT_SECONDS
@@ -223,6 +231,7 @@ class Config:
     llm: LLMConfig = field(default_factory=LLMConfig)
     metadata: MetadataConfig = field(default_factory=MetadataConfig)
     qc: QCConfig = field(default_factory=QCConfig)
+    retention: RetentionConfig = field(default_factory=RetentionConfig)
 
     def path(self, value: str | None) -> Path | None:
         """Resolve a config path relative to the config file's folder."""
@@ -244,6 +253,7 @@ _NESTED = {
     "discovery": DiscoveryConfig,
     "long_stream": LongStreamConfig,
     "formats": FormatsConfig,
+    "retention": RetentionConfig,
 }
 RIGHTS = ("own", "permission", "cc-by")
 
@@ -268,6 +278,10 @@ def _build(cls, data: dict | None, where: str):
 
 
 def _validate(cfg: Config) -> None:
+    if cfg.retention.keep_shorts < 1:
+        raise ConfigError("retention.keep_shorts must be at least 1")
+    if cfg.retention.work_max_age_hours < 1:
+        raise ConfigError("retention.work_max_age_hours must be at least 1 (a harvest may still be using work/)")
     for i, src in enumerate(cfg.sources):
         if not str(src.game).strip():
             raise ConfigError(f"sources[{i}].game is required (the harness never guesses the game)")

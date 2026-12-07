@@ -13,7 +13,7 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Iterator
 
-from clipharness import progress
+from clipharness import progress, retention
 from clipharness.config import Config, ConfigError, SourceConfig, load_config
 from clipharness.scheduling import is_due, quota_day
 
@@ -267,7 +267,9 @@ def tick(cfg: Config) -> list[str]:
         last = state.get_kv("last_harvest")
         if is_due(now, datetime.fromisoformat(last) if last else None, cfg.publish.harvest_interval_hours):
             log.info("harvest: %d new clip(s)", harvest(cfg, state, now))
-        return post_due(cfg, state, datetime.now(timezone.utc))
+        posted = post_due(cfg, state, datetime.now(timezone.utc))
+        retention.run(cfg, state)   # inside the lock: no harvest is using work/ or output/ right now
+        return posted
 
 
 def cmd_daemon(cfg: Config, minutes: float) -> int:
